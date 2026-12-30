@@ -1,8 +1,8 @@
 # Design rules
 
-These rules govern the UI of the Signal client for the Sidephone SP-01. They describe the UX approved on 2026-12-30, including the screens for importing history.
+These rules govern the UI of every app for the Sidephone SP-01: the Signal client, the launcher and Clock. They describe the UX approved on 2026-12-30. Sections 8 and 9, and the parts about chats and messages, are only about the Signal client.
 
-Mockups: <https://claude.ai/artifact/7oXYLnKerUHbzChnCifXqT> (private to the project owner)
+Mockups, private to the project owner: [Signal client](https://claude.ai/artifact/7oXYLnKerUHbzChnCifXqT), [Clock](https://claude.ai/artifact/Nm3JV57HKY2ZfhAd3mNrnc)
 
 If a mockup and this file disagree, this file wins. Change this file before building something that breaks a rule.
 
@@ -50,6 +50,7 @@ Use **Inter**, bundled with the app. Weights are 400, 500 and 600.
 
 | Role | Size / line height | Weight |
 |---|---|---|
+| Large digits: time being set, timer, stopwatch, ringing | 96, 112 or 128, line height 1.1 | 500 |
 | Main screen title | 38 / 46 | 600 |
 | Title beside a Back button | 30 / 36 | 600 |
 | Text being written | 34 / 44 | 400 |
@@ -62,6 +63,7 @@ Use **Inter**, bundled with the app. Weights are 400, 500 and 600.
 
 - 23 px (2 mm) is the smallest text the app may draw.
 - Message text is never cut off. Names, previews and quoted text may end in "…".
+- Large digits do not grow with the system text size. Use the largest of the three sizes that fits.
 - Use tabular figures for timers, codes and phone numbers.
 
 ## 5. Shape and spacing
