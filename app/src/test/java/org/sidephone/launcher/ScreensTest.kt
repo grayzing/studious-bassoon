@@ -181,6 +181,21 @@ class ScreensTest {
     Media.set(song(false, "Old", pausedAt = android.os.SystemClock.elapsedRealtime() - 31 * 60_000)); a.hides("Old"); a.hides("5")
   }
 
+  @Test fun panelControlsMediaAndSwapsWith8() {
+    android.provider.Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", ComponentName(app, Notes::class.java).flattenToString())
+    val done = mutableListOf<String>()
+    val c = Robolectric.buildActivity(PanelActivity::class.java).setup().also { open += it }; val a = c.get(); data()
+    a.shows("Off"); a.hides("8")
+    Notes.set(Notes.all + Note("m", "app.Music", "Riders notification", "x", 1, 1, true, false, false, null, media = true))
+    Media.set(Playing("app.Music", "Riders On The Storm", "The Doors", null, true, 0, { done += "toggle" }, { done += "back" }, { done += "forward" }))
+    a.shows("Riders On The Storm"); a.shows("8"); a.hides("Off"); a.hides("Riders notification"); a.save("panel-media")
+    a.press(KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_6); assertEquals(listOf("back", "toggle", "forward"), done)
+    a.press(KeyEvent.KEYCODE_8); a.shows("Off"); a.hides("Riders On The Storm"); a.save("panel-controls")
+    a.press(KeyEvent.KEYCODE_6); assertEquals("6 is sound now", 3, done.size)
+    c.newIntent(android.content.Intent()); a.shows("Riders On The Storm")
+    Media.set(null); a.shows("Off"); a.hides("8")
+  }
+
   @Test fun panelAlwaysOpensOnNotifications() {
     val c = Robolectric.buildActivity(PanelActivity::class.java).setup().also { open += it }
     c.get().press(KeyEvent.KEYCODE_POUND); c.get().shows("Wallpaper")

@@ -31,7 +31,7 @@ class PanelActivity : ScreenActivity() {
   override fun onCreate(state: Bundle?) { super.onCreate(state); camera.registerTorchCallback(torchState, Handler(Looper.getMainLooper())) }
   override fun onDestroy() { camera.unregisterTorchCallback(torchState); super.onDestroy() }
   /** Always opens on notifications, not on whatever was left open. */
-  override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); popAll() }
+  override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); popAll(); (top as PanelScreen).reset() }
   override fun onRootBack() = finish()
   fun toggleTorch() { torchId?.let { runCatching { camera.setTorchMode(it, !torch) } } }
 
@@ -53,24 +53,35 @@ fun Look.noteRow(c: Context, note: Note, key: String, show: Prefs.Show, onClick:
 class PanelScreen(private val panel: PanelActivity) : Screen(panel) {
   override val pagesBySwipe = true
   private var page = 0
-  private fun shown() = Notes.all.drop(page * ROWS).take(ROWS)
-  private val more get() = Notes.all.size > (page + 1) * ROWS
+  /** Set when 8 was pressed to see Wi-Fi, light and sound while something plays. */
+  private var controls = false
+  private val media get() = if (controls) null else Media.now
+  private val rows get() = if (media != null) 2 else 3
+  // What the card already shows is not listed again.
+  private val notes get() = Notes.all.filter { !(it.media && it.pkg == media?.pkg) }
+  private fun shown() = notes.drop(page * rows).take(rows)
+  private val more get() = notes.size > (page + 1) * rows
   private val audio = panel.getSystemService(AudioManager::class.java)
   private val wifi = panel.applicationContext.getSystemService(WifiManager::class.java)
 
   override fun build(): View {
     val c = panel
-    page = page.coerceIn(0, maxOf(0, (Notes.all.size - 1) / ROWS))
+    page = page.coerceIn(0, maxOf(0, (notes.size - 1) / rows))
     val list: View = when {
       !Owner.hasNotes(c) -> look.para("Notifications can't be shown yet. Press # for Settings, then Pull-down.")
-      Notes.all.isEmpty() -> look.para("No new notifications.")
+      notes.isEmpty() -> look.para("No new notifications.")
       else -> look.card(shown().mapIndexed { i, n -> look.noteRow(c, n, "${i + 1}", Prefs.Show.ALL) { open(n) } })
     }
-    val controls = LinearLayout(c).apply {
+    val tiles = LinearLayout(c).apply {
       setPadding(c.px(12), 0, c.px(12), 0)
       addView(control(R.drawable.ic_wifi, "Wi-Fi", if (wifi.isWifiEnabled) "On" else "Off", "4", ::toggleWifi), LinearLayout.LayoutParams(0, c.px(112), 1f))
       addView(control(R.drawable.ic_torch, "Light", if (panel.torch) "On" else "Off", "5", panel::toggleTorch), LinearLayout.LayoutParams(0, c.px(112), 1f).apply { marginStart = c.px(10) })
       addView(control(R.drawable.ic_sound, "Sound", if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) "Ring" else if (audio.ringerMode == AudioManager.RINGER_MODE_VIBRATE) "Vibrate" else "Silent", "6", ::toggleSound), LinearLayout.LayoutParams(0, c.px(112), 1f).apply { marginStart = c.px(10) })
+    }
+    val swap = when {
+      Media.now == null -> null
+      controls -> look.button(R.drawable.ic_music, null, "8", "Show what is playing", height = 52) { swap() }
+      else -> look.button(R.drawable.ic_wifi, null, "8", "Show Wi-Fi, light and sound", height = 52) { swap() }
     }
     val clear = Notes.all.any { it.clearable }
     val buttons = listOfNotNull(
@@ -78,7 +89,7 @@ class PanelScreen(private val panel: PanelActivity) : Screen(panel) {
       if (more) look.button(R.drawable.ic_down, null, "9", "Older") { turn(1) } else if (page > 0) look.button(R.drawable.ic_up, null, "7", "Newer") { turn(-1) } else null,
       look.button(R.drawable.ic_settings, if (clear) null else "Settings", "#", "Settings") { host.push(SettingsScreen(host)) },
     )
-    return look.column(look.status(time = true), look.header("Notifications", { back() }), look.space(4), list, look.gap(), controls, look.bar(0, *buttons.toTypedArray()))
+    return look.column(look.status(time = true), look.header("Notifications", { back() }, swap), look.space(4), list, look.gap(), media?.let { look.mediaCard(c, it, lines = 2) } ?: tiles, look.bar(0, *buttons.toTypedArray()))
   }
 
   private fun control(icon: Int, name: String, state: String, key: String, onClick: () -> Unit) = LinearLayout(panel).apply {
@@ -98,6 +109,8 @@ class PanelScreen(private val panel: PanelActivity) : Screen(panel) {
     setOnClickListener { onClick() }
   }
 
+  fun reset() { controls = false; page = 0; host.redraw() }
+  private fun swap() { controls = !controls; page = 0; host.redraw() }
   private fun turn(by: Int) { page = maxOf(0, page + by); host.redraw() }
   private fun open(n: Note) { Notes.open(n); panel.finish() }
 
@@ -114,6 +127,7 @@ class PanelScreen(private val panel: PanelActivity) : Screen(panel) {
   }
 
   override fun onKey(key: SideKey): Boolean {
+    if (media != null && mediaKey(key)) return true
     when (key) {
       SideKey.K0 -> Notes.clearAll()
       SideKey.K1, SideKey.K2, SideKey.K3 -> shown().getOrNull(key.digit!! - 1)?.let(::open)
@@ -121,6 +135,7 @@ class PanelScreen(private val panel: PanelActivity) : Screen(panel) {
       SideKey.K5 -> panel.toggleTorch()
       SideKey.K6 -> toggleSound()
       SideKey.K7 -> turn(-1)
+      SideKey.K8 -> if (Media.now != null) swap()
       SideKey.K9 -> if (more) turn(1)
       SideKey.STAR -> back()
       SideKey.POUND -> host.push(SettingsScreen(host))
@@ -128,6 +143,4 @@ class PanelScreen(private val panel: PanelActivity) : Screen(panel) {
     }
     return true
   }
-
-  private companion object { const val ROWS = 3 }
 }

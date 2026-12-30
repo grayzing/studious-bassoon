@@ -50,11 +50,13 @@ abstract class ScreenActivity : Activity() {
     super.onStart()
     Apps.changed.add(onChange)
     Notes.changed.add(onChange)
+    Media.changed.add(onChange)
   }
 
   override fun onStop() {
     Apps.changed.remove(onChange)
     Notes.changed.remove(onChange)
+    Media.changed.remove(onChange)
     super.onStop()
   }
 
