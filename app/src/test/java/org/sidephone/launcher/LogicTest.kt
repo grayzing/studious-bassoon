@@ -40,4 +40,13 @@ class LogicTest {
     assertFalse("Silent update", Alerts.wanted(n { setOnlyAlertOnce(true) }, 4, allowed = true, seen = true))
     assertFalse("Summary of a group", Alerts.wanted(n { setGroup("g"); setGroupSummary(true); setGroupAlertBehavior(android.app.Notification.GROUP_ALERT_CHILDREN) }, 4, allowed = true, seen = false))
   }
+
+  @Test fun topSwipeSurvivesAndroidCancellingIt() {
+    val down = 0; val up = 1; val move = 2; val cancel = 3
+    fun run(vararg e: Pair<Int, Float>): Int { val s = PullSwipe(20f); return e.count { s.pulled(it.first, it.second) } }
+    assertEquals("As seen on the phone", 1, run(down to 4f, move to 23.8f, cancel to 42.3f))
+    assertEquals("Opens once", 1, run(down to 4f, move to 30f, move to 200f, up to 400f))
+    assertEquals("A tap", 0, run(down to 4f, move to 6f, up to 6f))
+    assertEquals("A tap cut off", 0, run(down to 4f, cancel to 5f))
+  }
 }

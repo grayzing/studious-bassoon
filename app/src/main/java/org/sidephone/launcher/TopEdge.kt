@@ -12,6 +12,29 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 
+/**
+ * Spots one downward swipe. Android watches the top edge too, and cancels the touch after about
+ * 40 px, so this has to decide before then. A swipe that is cut off on its way down also counts.
+ */
+class PullSwipe(private val distance: Float) {
+  private var from = 0f
+  private var done = true
+
+  /** True once per swipe, when it has gone far enough. */
+  fun pulled(action: Int, y: Float): Boolean {
+    when (action) {
+      MotionEvent.ACTION_DOWN -> { from = y; done = false }
+      MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL -> if (!done) {
+        val enough = if (action == MotionEvent.ACTION_CANCEL) distance / 2 else distance
+        if (y - from >= enough) { done = true; return true }
+        if (action == MotionEvent.ACTION_CANCEL) done = true
+      }
+      MotionEvent.ACTION_UP -> done = true
+    }
+    return false
+  }
+}
+
 /** The thin strip along the top that catches a swipe down inside other apps. */
 class Strip(private val c: Context, private val type: Int) {
   private var view: View? = null
@@ -23,14 +46,8 @@ class Strip(private val c: Context, private val type: Int) {
     if (!on) { runCatching { windows.removeView(view) }; view = null; return }
     val status = c.resources.getIdentifier("status_bar_height", "dimen", "android").let { if (it != 0) c.resources.getDimensionPixelSize(it) else 0 }
     val v = View(c)
-    var from = 0f
-    v.setOnTouchListener { _, e ->
-      when (e.actionMasked) {
-        MotionEvent.ACTION_DOWN -> from = e.rawY
-        MotionEvent.ACTION_MOVE -> if (e.rawY - from > c.px(48)) { from = Float.MAX_VALUE; PanelActivity.open(c) }
-      }
-      true
-    }
+    val swipe = PullSwipe(c.px(20).toFloat())
+    v.setOnTouchListener { _, e -> if (swipe.pulled(e.actionMasked, e.rawY)) PanelActivity.open(c); true }
     // Above the status bar the strip needs no extra height. Below it, it has to reach a little further down.
     val height = if (type == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) status else status + c.px(14)
     val p = WindowManager.LayoutParams(
