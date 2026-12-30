@@ -39,7 +39,7 @@ class ScreensTest {
   private val open = mutableListOf<org.robolectric.android.controller.ActivityController<*>>()
   private fun <T : ScreenActivity> start(type: Class<T>): T = Robolectric.buildActivity(type).setup().also { open += it }.get()
 
-  @After fun clear() { open.forEach { it.pause().stop().destroy() }; Notes.set(emptyList()); Prefs(app).show = Prefs.Show.ALL }
+  @After fun clear() { open.forEach { it.pause().stop().destroy() }; Notes.set(emptyList()); Media.set(null); Prefs(app).show = Prefs.Show.ALL }
 
   private fun note(k: String, t: String, s: String, age: Int, ongoing: Boolean = false) =
     Note(k, "app.Messages", t, s, System.currentTimeMillis() - age, 1, ongoing, !ongoing, false, null)
@@ -165,6 +165,20 @@ class ScreensTest {
     shadowOf(app.getSystemService(android.app.role.RoleManager::class.java)).addHeldRole(android.app.role.RoleManager.ROLE_HOME)
     Updated().onReceive(app, replaced)
     assertEquals(HomeActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+  }
+
+  @Test fun lockShowsAndControlsMedia() {
+    val done = mutableListOf<String>()
+    fun song(playing: Boolean, title: String = "Riders On The Storm", pausedAt: Long = android.os.SystemClock.elapsedRealtime(), next: Boolean = true) =
+      Playing("app.Music", title, "The Doors", null, playing, pausedAt, { done += "toggle" }, { done += "back" }, if (next) ({ done += "forward"; Unit }) else null)
+    val a = start(LockActivity::class.java); data()
+    a.shows("Dad"); a.shows("Maya Torres"); a.hides("4")
+    Media.set(song(true)); a.shows("Riders On The Storm"); a.shows("The Doors"); a.hides("Maya Torres"); a.save("lock-media")
+    a.press(KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_6); assertEquals(listOf("back", "toggle", "forward"), done)
+    Media.set(song(false, "Another Song")); a.shows("Another Song")
+    Media.set(song(false, next = false)); a.hides("6")
+    Notes.set(emptyList()); Media.set(song(true, "A Much Longer Title That Needs Two Whole Lines")); a.save("lock-media-long")
+    Media.set(song(false, "Old", pausedAt = android.os.SystemClock.elapsedRealtime() - 31 * 60_000)); a.hides("Old"); a.hides("5")
   }
 
   @Test fun panelAlwaysOpensOnNotifications() {

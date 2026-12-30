@@ -97,15 +97,15 @@ class Look(private val c: Context, val photo: Boolean = false) {
   }
 
   /** A pill button. [spoken] is read by TalkBack, followed by the key. */
-  fun button(icon: Int?, label: String?, key: String?, spoken: String = label!!, main: Boolean = false, height: Int = 64, onClick: () -> Unit) = LinearLayout(c).apply {
+  fun button(icon: Int?, label: String?, key: String?, spoken: String = label!!, main: Boolean = false, inCard: Boolean = false, height: Int = 64, onClick: () -> Unit) = LinearLayout(c).apply {
     gravity = Gravity.CENTER
-    background = press(round(if (main) accent else card, height / 2), height / 2)
+    background = press(round(if (main) accent else if (inCard) this@Look.key else card, height / 2), height / 2)
     minimumHeight = c.px(height)
     setPadding(c.px(if (height < 64) 8 else 16), 0, c.px(if (height < 64) 10 else 16), 0)
     val color = if (main) Color.WHITE else text
     if (icon != null) addView(icon(icon, if (height < 64) 32 else 34, color))
     if (label != null) addView(label(label, 28, 500, color, grows = false).apply { layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = c.px(if (icon != null) 10 else 0) } })
-    if (key != null) addView(badge(key).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = c.px(if (height < 64) 4 else 10) })
+    if (key != null) addView(badge(key).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = c.px(if (height < 64) 4 else 10); if (inCard) background = round(card, 11) })
     contentDescription = if (key != null) "$spoken, key $key" else spoken
     setOnClickListener { onClick() }
   }

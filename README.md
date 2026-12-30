@@ -3,7 +3,7 @@
 A home screen, lock screen and pull-down for the Sidephone SP-01 (Android 12, 480 × 640). It follows [docs/design-rules.md](docs/design-rules.md).
 
 - **Home:** every app, A to Z, five at a time. `1`–`5` open, `7` and `9` turn pages, `0` finds, `#` opens notifications.
-- **Lock screen:** clock, notifications and an optional photo. Unlock always hands over to Android's own PIN screen.
+- **Lock screen:** clock, notifications and an optional photo. While something plays it shows the title and cover, with `4` back, `5` play or pause and `6` forward. Unlock always hands over to Android's own PIN screen.
 - **Pull-down and kiosk mode:** need the Device Owner role (below).
 
 ## Build, test and install

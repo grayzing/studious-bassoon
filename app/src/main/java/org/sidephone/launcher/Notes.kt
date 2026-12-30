@@ -21,6 +21,7 @@ import android.view.WindowManager
 class Note(
   val key: String, val pkg: String, val title: String, val text: String, val time: Long, val count: Int,
   val ongoing: Boolean, val clearable: Boolean, val secret: Boolean, val open: PendingIntent?,
+  val media: Boolean = false,
 )
 
 /**
@@ -83,8 +84,8 @@ class Notes : NotificationListenerService() {
     super.onDestroy()
   }
 
-  override fun onListenerConnected() { service = this; read(); seen += all.map { it.key }; updateStrip() }
-  override fun onListenerDisconnected() { service = null; strip.set(false); set(emptyList()) }
+  override fun onListenerConnected() { service = this; Media.start(this); read(); seen += all.map { it.key }; updateStrip() }
+  override fun onListenerDisconnected() { service = null; Media.stop(); strip.set(false); set(emptyList()) }
   override fun onNotificationPosted(n: StatusBarNotification, r: RankingMap) {
     val ranking = Ranking()
     if (r.getRanking(n.key, ranking)) alerts.posted(n, ranking, n.key in seen)
@@ -113,6 +114,7 @@ class Notes : NotificationListenerService() {
     return Note(
       n.key, n.packageName, title.ifEmpty { label }, text.ifEmpty { label }, n.postTime, maxOf(1, n.notification.number),
       n.isOngoing, n.isClearable, n.notification.visibility == Notification.VISIBILITY_SECRET, n.notification.contentIntent,
+      e.containsKey(Notification.EXTRA_MEDIA_SESSION),
     )
   }
 
@@ -134,7 +136,7 @@ class Notes : NotificationListenerService() {
       changed.fire()
     }
 
-    fun countFor(pkg: String) = all.filter { it.pkg == pkg && !it.ongoing }.sumOf { it.count }
+    fun countFor(pkg: String) = all.filter { it.pkg == pkg && !it.ongoing && !it.media }.sumOf { it.count }
     fun clearAll() { service?.cancelAllNotifications() }
     fun refreshStrip() { service?.updateStrip(); TopEdge.refresh() }
 
