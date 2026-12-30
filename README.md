@@ -45,4 +45,8 @@ Android's status bar takes touches at the very top of the screen, so inside apps
 
 ## Not yet tested on a phone
 
-The top edge service and giving up Device Owner.
+Giving up Device Owner.
+
+## Licence
+
+GNU AGPL v3 (see [LICENSE](LICENSE)). If you give the app to someone, you must also give them this source. The Inter font is under the SIL Open Font License (`INTER-LICENSE.txt`).
