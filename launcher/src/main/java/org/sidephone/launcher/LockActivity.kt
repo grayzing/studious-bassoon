@@ -1,6 +1,7 @@
 package org.sidephone.launcher
 
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -39,6 +40,16 @@ class LockActivity : LauncherActivity() {
 
   override fun first(): Screen = LockScreen(this)
 
+  override fun onResume() {
+    super.onResume()
+    Owner.allowHome(this, false)
+  }
+
+  override fun onStop() {
+    Owner.allowHome(this, true)
+    super.onStop()
+  }
+
   private var unlocking = false
 
   /**
@@ -68,11 +79,23 @@ class LockActivity : LauncherActivity() {
   }
 
   /** Steps out of the way. Android may keep it loaded for next time, or close it. */
-  private fun leave() { if (!moveTaskToBack(true)) finish() }
+  private fun leave() {
+    Owner.allowHome(this, true)
+    if (!moveTaskToBack(true)) finish()
+  }
 
   fun camera() {
     val secure = getSystemService(KeyguardManager::class.java).isKeyguardLocked
     runCatching { startActivity(Intent(if (secure) MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE else MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
+  }
+
+  companion object {
+    /** Goes back on top if the phone is still locked. Returns true if it did. */
+    fun coverAgain(c: Context): Boolean {
+      if (!c.getSystemService(KeyguardManager::class.java).isKeyguardLocked || !Prefs(c).lock || !Owner.canLock(c)) return false
+      c.startActivity(Intent(c, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+      return true
+    }
   }
 }
 

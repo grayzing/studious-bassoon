@@ -25,6 +25,8 @@ class HomeActivity : LauncherActivity() {
     // The Home key always goes back to the start of the list.
     popAll()
     (top as HomeScreen).toStart()
+    // Swiping Home on a locked phone would otherwise leave Android's lock screen showing.
+    LockActivity.coverAgain(this)
   }
 
   override fun onResume() {

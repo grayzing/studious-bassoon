@@ -40,11 +40,27 @@ object Owner {
     dpm(c).setStatusBarDisabled(admin(c), prefs.pullDown && canReplaceShade(c))
     if (prefs.kiosk) {
       dpm(c).setLockTaskPackages(admin(c), (listOf(c.packageName) + Apps.all.map { it.pkg } + HANDOFFS).distinct().toTypedArray())
-      // KEYGUARD matters: without it, lock task mode turns off Android's PIN screen.
-      dpm(c).setLockTaskFeatures(admin(c), DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
+      setFeatures(c)
     } else {
       dpm(c).setLockTaskPackages(admin(c), emptyArray())
     }
+  }
+
+  /** False while our lock screen is in front. Going Home from there would uncover Android's lock screen. */
+  private var homeGesture = true
+
+  /** Only kiosk mode can switch the home gesture off. Without it, [LockActivity.coverAgain] has to do. */
+  fun allowHome(c: Context, on: Boolean) {
+    if (homeGesture == on) return
+    homeGesture = on
+    if (isOwner(c) && Prefs(c).kiosk) setFeatures(c)
+  }
+
+  private fun setFeatures(c: Context) {
+    // KEYGUARD matters: without it, lock task mode turns off Android's PIN screen.
+    // SYSTEM_INFO keeps the time, battery and signal in the status bar of other apps.
+    val always = DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO
+    dpm(c).setLockTaskFeatures(admin(c), if (homeGesture) always or DevicePolicyManager.LOCK_TASK_FEATURE_HOME else always)
   }
 
   /** Enters or leaves kiosk mode. Call it while [a] is in front. */

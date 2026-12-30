@@ -161,6 +161,52 @@ class ScreensTest {
     c.newIntent(android.content.Intent()); assertEquals("Screen went off again", 1f, a.window.decorView.alpha)
   }
 
+  private fun access(on: Boolean) {
+    org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(on)
+    android.provider.Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", if (on) ComponentName(app, Notes::class.java).flattenToString() else "")
+  }
+
+  @Test fun goingHomeWhileLockedBringsTheLockScreenBack() {
+    val guard = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+    val c = Robolectric.buildActivity(HomeActivity::class.java).setup().also { open += it }
+    access(true)
+    try {
+      c.newIntent(android.content.Intent())
+      assertNull("Unlocked, Home just opens", shadowOf(c.get()).nextStartedActivity)
+      guard.setKeyguardLocked(true)
+      c.newIntent(android.content.Intent())
+      assertEquals(LockActivity::class.java.name, shadowOf(c.get()).nextStartedActivity.component!!.className)
+    } finally { guard.setKeyguardLocked(false); access(false) }
+  }
+
+  @Test fun kioskHasNoHomeGestureOnTheLockScreen() {
+    val dpm = app.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+    val admin = ComponentName(app, Admin::class.java)
+    shadowOf(dpm).setDeviceOwner(admin)
+    Prefs(app).kiosk = true
+    fun home() = dpm.getLockTaskFeatures(admin) and android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_HOME != 0
+    fun pin() = dpm.getLockTaskFeatures(admin) and android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD != 0
+    try {
+      Owner.apply(app); assertTrue(home())
+      assertTrue("Other apps need the time and battery", dpm.getLockTaskFeatures(admin) and android.app.admin.DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO != 0)
+      val c = Robolectric.buildActivity(LockActivity::class.java).setup().also { open += it }
+      assertFalse(home()); assertTrue("The PIN screen must stay on", pin())
+      Owner.apply(app); assertFalse("A change of apps must not bring it back", home())
+      c.pause().stop(); assertTrue(home()); assertTrue(pin())
+      c.start().resume(); assertFalse(home())
+      c.get().unlock(); assertTrue(home())
+    } finally { Prefs(app).kiosk = false }
+  }
+
+  @Test fun topBarFollowsAndroids() {
+    val bar = TopBar(app)
+    fun insets(on: Boolean) = bar.watcher.dispatchApplyWindowInsets(android.view.WindowInsets.Builder().setVisible(android.view.WindowInsets.Type.statusBars(), on).build())
+    insets(true); assertEquals(View.VISIBLE, bar.getChildAt(0).visibility)
+    bar.dispatchConfigurationChanged(app.resources.configuration)
+    assertEquals("Still there after light or dark changes", View.VISIBLE, bar.getChildAt(0).visibility)
+    insets(false); assertEquals("Full screen", View.INVISIBLE, bar.getChildAt(0).visibility)
+  }
+
   @Test fun comesBackAfterAnUpdate() {
     val replaced = android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED)
     Updated().onReceive(app, replaced); assertNull("Not the Home app", shadowOf(app).nextStartedActivity)

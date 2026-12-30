@@ -42,7 +42,7 @@ Android also stops sounding and vibrating for notifications while its shade is o
 
 ## Top edge
 
-Android's status bar takes touches at the very top of the screen, so inside apps the swipe has to start just below it. Turning on "Launcher top edge" in Android's accessibility settings (Setup, Top edge) puts the strip above the status bar. The service asks for no events and can't read the screen.
+Android's status bar takes touches at the very top of the screen, so inside apps the swipe has to start just below it. Turning on "Launcher top edge" in Android's accessibility settings (Setup, Top edge) puts the strip above the status bar, and shows the launcher's own time, signal and battery there. The service is told when a screen opens, so the bar can follow it, and can't read what is on the screen.
 
 ## Not yet tested on a phone
 
